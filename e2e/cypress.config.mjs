@@ -13,7 +13,7 @@ const TsconfigPathsPlugin = require('tsconfig-paths-webpack-plugin');
 
 export default defineConfig({
   e2e: {
-    env: {
+    expose: {
       // Used by Cypress e2e tests to drive interceptor mode.
       STOOBLY_INTERCEPT_MODE: process.env.STOOBLY_INTERCEPT_MODE,
     },
