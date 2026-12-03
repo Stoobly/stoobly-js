@@ -191,6 +191,8 @@ export default defineConfig({
 })
 ```
 
+Set `STOOBLY_INTERCEPT_MODE` in your shell, or override it with `cypress run --expose STOOBLY_INTERCEPT_MODE=record`. `--env` and `CYPRESS_`-prefixed variables do not populate `Cypress.expose()`.
+
 ```js
 import Stoobly from 'stoobly';
 import { RecordPolicy, RecordOrder, RecordStrategy } from 'stoobly/constants';
