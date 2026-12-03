@@ -177,14 +177,14 @@ interceptor.disable();
 
 ### Integrating with Cypress
 
-Set the Stoobly interception mode in your `cypress.config.*`:
+Set the Stoobly interception mode in your `cypress.config.*` (`expose` requires Cypress 15.10+; on older versions use `env` and `Cypress.env()` instead):
 
 ```js
 import { defineConfig } from 'cypress'
 
 export default defineConfig({
   e2e: {
-    env: {
+    expose: {
       STOOBLY_INTERCEPT_MODE: process.env.STOOBLY_INTERCEPT_MODE, // 'develop' | 'mock' | 'record' | 'test'
     },
   },
@@ -197,7 +197,7 @@ import { RecordPolicy, RecordOrder, RecordStrategy } from 'stoobly/constants';
 
 const stoobly = new Stoobly();
 const stooblyInterceptor = () => stoobly.cypressInterceptor({
-    mode: Cypress.env('STOOBLY_INTERCEPT_MODE'),
+    mode: Cypress.expose('STOOBLY_INTERCEPT_MODE'),
     record: {
         policy: RecordPolicy.All,
         order: RecordOrder.Overwrite, // Defaults to RecordOrder.Append

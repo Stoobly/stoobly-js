@@ -15,7 +15,7 @@ export const rewriteRules = [{ urlRules: [{ path: '/new-path' }] }];
 // are controlled via fluent APIs + interceptor.apply()).
 export const stoobly = new Stoobly();
 export const buildStooblyInterceptor = () => stoobly.cypressInterceptor({
-  mode: Cypress.env('STOOBLY_INTERCEPT_MODE'),
+  mode: Cypress.expose('STOOBLY_INTERCEPT_MODE'),
   urls: [{ pattern: targetUrl, matchRules, rewriteRules }],
 });
 
