@@ -15,6 +15,9 @@ on:
       - 'main'
   merge_group:
 
+permissions:
+  contents: read
+
 jobs:
   # Required checks must always report, so instead of paths-ignore on
   # pull_request, skip the test matrix here when only docs/workflows changed.
