@@ -71,13 +71,7 @@ export class AgentConfig {
       return;
     }
 
-    const proxyDataRules = this.getProxyDataRules(projectId);
-
-    if (!proxyDataRules) {
-      this.proxy.data[projectId] = {scenario_key: scenarioKey.trim()};
-    } else {
-      this.proxy.data[projectId].scenario_key = scenarioKey.trim();
-    }
+    this.setProxyDataRules(projectId, {scenario_key: scenarioKey.trim()});
   }
 
   removeScenario() {
@@ -85,8 +79,8 @@ export class AgentConfig {
     if (projectId === undefined) {
       return;
     }
-    const proxyDataRules = this.getProxyDataRules(projectId);
-    proxyDataRules.scenario_key = ''; // Opposed to deleting the key, setting to empty because config is merged
+    // Opposed to deleting the key, setting to empty because config is merged
+    this.setProxyDataRules(projectId, {scenario_key: ''});
   }
 
   setProxyDataRules(projectId: number, data: Partial<ProxyDataRules>) {

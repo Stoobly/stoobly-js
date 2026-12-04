@@ -1,0 +1,165 @@
+import axios from 'axios';
+import {afterEach, describe, expect, it, jest} from '@jest/globals';
+
+import {ConfigResource, HttpService} from '@core/http';
+
+jest.mock('axios');
+
+const mockedAxios = axios as jest.Mocked<typeof axios>;
+
+describe('HttpService', () => {
+  const apiUrl = 'http://localhost:4200/api/v1/admin';
+  const service = new HttpService(apiUrl);
+  const options = {timeout: 1000};
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('exposes axios as the http client', () => {
+    expect(service.httpService).toBe(axios);
+  });
+
+  describe('buildUrl()', () => {
+    it('joins path components including numbers', () => {
+      expect(service.buildUrl(apiUrl, ['requests', 12, 'responses'])).toBe(
+        `${apiUrl}/requests/12/responses`
+      );
+    });
+
+    it('appends query params', () => {
+      expect(service.buildUrl(apiUrl, ['configs'], {a: '1', b: 'two'})).toBe(
+        `${apiUrl}/configs?a=1&b=two`
+      );
+    });
+
+    it('returns the api url when there are no path components', () => {
+      expect(service.buildUrl(apiUrl, [])).toBe(apiUrl);
+    });
+  });
+
+  describe('request methods', () => {
+    it('index() sends GET with query params and options', async () => {
+      await service.index(['requests'], {page: '2'}, options);
+      expect(mockedAxios.get).toHaveBeenCalledWith(
+        `${apiUrl}/requests?page=2`,
+        options
+      );
+    });
+
+    it('show() sends GET', async () => {
+      await service.show(['configs', 'summary']);
+      expect(mockedAxios.get).toHaveBeenCalledWith(
+        `${apiUrl}/configs/summary`,
+        undefined
+      );
+    });
+
+    it('create() sends POST with the body', async () => {
+      await service.create(['configs'], {a: 1}, options);
+      expect(mockedAxios.post).toHaveBeenCalledWith(
+        `${apiUrl}/configs`,
+        {a: 1},
+        options
+      );
+    });
+
+    it('create() defaults the body to an empty object', async () => {
+      await service.create(['configs']);
+      expect(mockedAxios.post).toHaveBeenCalledWith(
+        `${apiUrl}/configs`,
+        {},
+        undefined
+      );
+    });
+
+    it('update() sends PUT with the body', async () => {
+      await service.update(['configs'], {a: 1}, options);
+      expect(mockedAxios.put).toHaveBeenCalledWith(
+        `${apiUrl}/configs`,
+        {a: 1},
+        options
+      );
+    });
+
+    it('update() defaults the body to an empty object', async () => {
+      await service.update(['configs']);
+      expect(mockedAxios.put).toHaveBeenCalledWith(
+        `${apiUrl}/configs`,
+        {},
+        undefined
+      );
+    });
+
+    it('destroy() sends DELETE with query params', async () => {
+      await service.destroy(['requests', 5], {force: 'true'}, options);
+      expect(mockedAxios.delete).toHaveBeenCalledWith(
+        `${apiUrl}/requests/5?force=true`,
+        options
+      );
+    });
+  });
+
+  describe('mergeQueryParams()', () => {
+    it('returns the url unchanged when there are no params', () => {
+      expect(service.mergeQueryParams('http://x/y', {})).toBe('http://x/y');
+    });
+
+    it('appends url-encoded params', () => {
+      expect(
+        service.mergeQueryParams('http://x/y', {q: 'a b', 'k&': '=v'})
+      ).toBe('http://x/y?q=a%20b&k%26=%3Dv');
+    });
+  });
+});
+
+describe('ConfigResource', () => {
+  const apiUrl = 'http://localhost:4200';
+  const resource = new ConfigResource(new HttpService(apiUrl));
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('show() GETs /configs', async () => {
+    await resource.show({a: '1'});
+    expect(mockedAxios.get).toHaveBeenCalledWith(
+      `${apiUrl}/configs?a=1`,
+      undefined
+    );
+  });
+
+  it('summary() GETs /configs/summary', async () => {
+    await resource.summary();
+    expect(mockedAxios.get).toHaveBeenCalledWith(
+      `${apiUrl}/configs/summary`,
+      undefined
+    );
+  });
+
+  it('policies() GETs /configs/policies', async () => {
+    await resource.policies();
+    expect(mockedAxios.get).toHaveBeenCalledWith(
+      `${apiUrl}/configs/policies`,
+      undefined
+    );
+  });
+
+  it('create() POSTs to /configs', async () => {
+    await resource.create({a: 1});
+    expect(mockedAxios.post).toHaveBeenCalledWith(
+      `${apiUrl}/configs`,
+      {a: 1},
+      undefined
+    );
+  });
+
+  it('update() PUTs to /configs', async () => {
+    await resource.update({a: 1});
+    expect(mockedAxios.put).toHaveBeenCalledWith(
+      `${apiUrl}/configs`,
+      {a: 1},
+      undefined
+    );
+  });
+});
