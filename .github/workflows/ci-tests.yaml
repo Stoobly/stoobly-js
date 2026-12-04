@@ -46,7 +46,16 @@ jobs:
           npx playwright install
           npm run test:playwright
 
+      - name: Run playwright tests with intercept mode set
+        env:
+          STOOBLY_INTERCEPT_MODE: record
+        run: npx start-server-and-test test-server http://localhost:3000 'npm run test:playwright:run -- intercept-mode-env'
+
       - name: Run cypress tests
         run: |
           npm run test:cypress
 
+      - name: Run cypress intercept mode tests
+        run: |
+          npx start-server-and-test test-server http://localhost:3000 \
+            'for mode in develop mock record test; do STOOBLY_INTERCEPT_MODE=$mode npm run test:cypress:run -- --spec e2e/cypress/intercept-mode.spec.js || exit 1; done'

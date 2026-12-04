@@ -14,8 +14,18 @@ app.get('/headers', (req, res) => {
   res.json(req.headers);
 });
 
+app.post('/headers', (req, res) => {
+  console.log('POST /headers');
+  res.json(req.headers);
+});
+
 app.get('/api/data', (req, res) => {
   console.log('GET /api/data');
+  res.json(req.headers);
+});
+
+app.post('/api/data', (req, res) => {
+  console.log('POST /api/data');
   res.json(req.headers);
 });
 
