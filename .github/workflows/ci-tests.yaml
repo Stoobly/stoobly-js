@@ -44,7 +44,8 @@ jobs:
             echo "code=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA" \
+          files=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+          changed=$(printf '%s\n' "$files" \
             | grep -Ev '\.md$|^\.github/.*\.ya?ml$' || true)
           if [ -n "$changed" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"
