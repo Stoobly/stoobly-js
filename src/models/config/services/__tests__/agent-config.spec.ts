@@ -116,6 +116,11 @@ describe('AgentConfig', () => {
       expect(config.getScenario()).toBeUndefined();
     });
 
+    it('removeScenario() persists an empty key when the project has no data rules yet', () => {
+      config.removeScenario();
+      expect(config.proxy.data[projectId]).toEqual({scenario_key: ''});
+    });
+
     it('removeScenario() does nothing when there is no project', () => {
       config = new AgentConfig(buildResponse(''));
       expect(() => config.removeScenario()).not.toThrow();
