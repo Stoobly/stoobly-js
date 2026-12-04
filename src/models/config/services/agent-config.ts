@@ -71,13 +71,7 @@ export class AgentConfig {
       return;
     }
 
-    const proxyDataRules = this.getProxyDataRules(projectId);
-
-    if (!proxyDataRules) {
-      this.proxy.data[projectId] = {scenario_key: scenarioKey.trim()};
-    } else {
-      this.proxy.data[projectId].scenario_key = scenarioKey.trim();
-    }
+    this.setProxyDataRules(projectId, {scenario_key: scenarioKey.trim()});
   }
 
   removeScenario() {
