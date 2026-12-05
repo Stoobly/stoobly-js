@@ -689,23 +689,29 @@ export class Interceptor {
       const url = input instanceof Request ? input.url : input.toString();
 
       if (self.allowedUrl(url)) {
-        if (!init) {
-          init = {};
-        }
-
-        if (!init.headers) {
-          init.headers = {};
-        }
-
         const method =
-          init.method ||
+          init?.method ||
           (input instanceof Request ? input.method : 'GET');
-        
-        const headers = self.decorateHeaders(init.headers as Record<string, string>);
-        self.applyUrlSpecificHeaders(headers, self.findMatchingUrl(url));
-        self.applyRequestSequenceIdHeader(headers, method, url);
-        self.filterOverwriteHeader(headers, url, urlsToVisit);
-        init.headers = headers;
+
+        const stooblyHeaders = self.decorateHeaders({});
+        self.applyUrlSpecificHeaders(stooblyHeaders, self.findMatchingUrl(url));
+        self.applyRequestSequenceIdHeader(stooblyHeaders, method, url);
+        self.filterOverwriteHeader(stooblyHeaders, url, urlsToVisit);
+
+        // As with native fetch, init.headers replace the Request's own headers.
+        const appHeaders = headerEntries(
+          init?.headers ?? (input instanceof Request ? input.headers : undefined)
+        );
+        // Stoobly headers win over app headers of the same name, in any case.
+        const stooblyKeys = new Set(Object.keys(stooblyHeaders).map((key) => key.toLowerCase()));
+        const headers: Record<string, string> = {};
+        appHeaders.forEach(([key, value]) => {
+          if (!stooblyKeys.has(key.toLowerCase())) {
+            headers[key] = value;
+          }
+        });
+
+        init = {...init, headers: {...headers, ...stooblyHeaders}};
       }
 
       return original(input, init);
@@ -753,4 +759,27 @@ export class Interceptor {
 
     this.appliedXMLHttpRequestOpen = true;
   }
+}
+
+/**
+ * Returns the entries of any fetch `HeadersInit` (Headers instance, [key, value] array
+ * or plain object), keeping the key casing of arrays and plain objects.
+ */
+function headerEntries(init?: HeadersInit): [string, string][] {
+  if (!init) {
+    return [];
+  }
+
+  if (Array.isArray(init)) {
+    return init.map(([key, value]) => [key, value]);
+  }
+
+  // Duck-typed so Headers from another realm or a polyfill also work.
+  if (typeof (init as Headers).forEach === 'function') {
+    const entries: [string, string][] = [];
+    (init as Headers).forEach((value, key) => entries.push([key, value]));
+    return entries;
+  }
+
+  return Object.entries(init as Record<string, string>);
 }
