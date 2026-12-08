@@ -392,6 +392,54 @@ describe('Playwright', () => {
       expect(page2.unroute).not.toHaveBeenCalled();
     });
 
+    test('disable() after switching pages unroutes the previous page', async () => {
+      const page1 = createPage();
+      const page2 = createPage();
+      const interceptor = new Playwright({urls: [url]});
+
+      await interceptor.enableForPage(page1 as any);
+      await interceptor.enableForPage(page2 as any);
+      await interceptor.disable();
+
+      expect(page1.unroute).toHaveBeenCalledTimes(1);
+      expect(page1.routes.size).toBe(0);
+      expect(page2.routes.size).toBe(0);
+    });
+
+    test('switching A -> B -> A leaves one route on A and none after disable()', async () => {
+      const pageA = createPage();
+      const pageB = createPage();
+      const interceptor = new Playwright({urls: [url]});
+
+      await interceptor.enableForPage(pageA as any);
+      await interceptor.enableForPage(pageB as any);
+      await interceptor.enableForPage(pageA as any);
+
+      expect(pageB.routes.size).toBe(0);
+      expect(pageA.routes.size).toBe(1);
+      expect(pageA.route).toHaveBeenCalledTimes(2);
+      expect(pageA.unroute).toHaveBeenCalledTimes(1);
+
+      await interceptor.disable();
+
+      expect(pageA.routes.size).toBe(0);
+      expect(pageB.routes.size).toBe(0);
+    });
+
+    test('skips unrouting a previous page that has been closed', async () => {
+      const page1 = createPage();
+      const page2 = createPage();
+      const interceptor = new Playwright({urls: [url]});
+
+      await interceptor.enableForPage(page1 as any);
+      page1.closed = true;
+      await interceptor.enableForPage(page2 as any);
+      await interceptor.disable();
+
+      expect(page1.unroute).not.toHaveBeenCalled();
+      expect(page2.routes.size).toBe(0);
+    });
+
     test('switching contexts drops handlers for the old context', async () => {
       const context1 = createTarget();
       const context2 = createTarget();
