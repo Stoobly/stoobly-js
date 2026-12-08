@@ -7,7 +7,12 @@
 import * as http from 'http';
 import {AddressInfo} from 'net';
 
-import {SCENARIO_KEY} from '@constants/custom_headers';
+import {
+  OVERWRITE_ID,
+  RECORD_ORDER,
+  SCENARIO_KEY,
+} from '@constants/custom_headers';
+import {RecordOrder} from '@constants/intercept';
 import {Interceptor} from '@core/interceptor';
 
 const fetchMock = require('jest-fetch-mock');
@@ -98,6 +103,32 @@ describe('Interceptor fetch preserves app headers', () => {
     expect(headers.authorization).toBe('Bearer t');
     expect(headers['0']).toBeUndefined();
     expect(headers[scenarioKey]).toBe('k');
+  });
+
+  test('joins repeated array headers like native fetch', async () => {
+    const headers = await echo(`${baseUrl}/a`, {
+      headers: [
+        ['Accept', 'a'],
+        ['Accept', 'b'],
+      ],
+    });
+
+    expect(headers.accept).toBe('a, b');
+  });
+
+  test('sends app overwrite headers in any case only once per URL', async () => {
+    const appHeaders = () =>
+      new Headers({
+        [RECORD_ORDER.toLowerCase()]: RecordOrder.Overwrite,
+        [OVERWRITE_ID.toLowerCase()]: 'stale-id',
+      });
+
+    const first = await echo(`${baseUrl}/a`, {headers: appHeaders()});
+    const second = await echo(`${baseUrl}/a`, {headers: appHeaders()});
+
+    expect(first[RECORD_ORDER.toLowerCase()]).toBe(RecordOrder.Overwrite);
+    expect(second[RECORD_ORDER.toLowerCase()]).toBeUndefined();
+    expect(second[OVERWRITE_ID.toLowerCase()]).toBeUndefined();
   });
 
   test('init.headers replace Request headers, as with native fetch', async () => {

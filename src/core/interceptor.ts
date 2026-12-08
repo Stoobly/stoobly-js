@@ -704,10 +704,18 @@ export class Interceptor {
         // Stoobly headers win over app headers of the same name, in any case.
         const stooblyKeys = new Set(Object.keys(stooblyHeaders).map((key) => key.toLowerCase()));
         const headers: Record<string, string> = {};
+        const names = new Map<string, string>();
         appHeaders.forEach(([key, value]) => {
-          if (!stooblyKeys.has(key.toLowerCase())) {
-            headers[key] = value;
+          const lower = key.toLowerCase();
+          if (stooblyKeys.has(lower)) {
+            return;
           }
+
+          // Use canonical names for overwrite headers so filterOverwriteHeader sees them.
+          const name = names.get(lower) ?? OVERWRITE_HEADER_NAMES[lower] ?? key;
+          // Join repeated names like Headers.append does.
+          headers[name] = names.has(lower) ? `${headers[name]}, ${value}` : value;
+          names.set(lower, name);
         });
 
         Object.assign(headers, stooblyHeaders);
@@ -763,6 +771,11 @@ export class Interceptor {
     this.appliedXMLHttpRequestOpen = true;
   }
 }
+
+const OVERWRITE_HEADER_NAMES: Record<string, string> = {
+  [RECORD_ORDER.toLowerCase()]: RECORD_ORDER,
+  [OVERWRITE_ID.toLowerCase()]: OVERWRITE_ID,
+};
 
 /**
  * Returns the entries of any fetch `HeadersInit` (Headers instance, [key, value] array
