@@ -377,22 +377,23 @@ describe('Playwright', () => {
     });
   });
 
-  describe('switching pages', () => {
-    test('registers routes on the new page after withPage() changes it', async () => {
+  describe('multiple pages', () => {
+    test('keeps intercepting earlier pages after switching to a new one', async () => {
       const page1 = createPage();
       const page2 = createPage();
       const interceptor = new Playwright({urls: [url]});
 
-      await interceptor.withPage(page1 as any).enable();
-      interceptor.withPage(page2 as any);
-      await interceptor.enable();
+      await interceptor.withScenarioKey('first').enableForPage(page1 as any);
+      await interceptor.withScenarioKey('second').enableForPage(page2 as any);
 
-      expect(page2.route).toHaveBeenCalledTimes(1);
-      // Handlers for the old page are dropped, so it is not unrouted through the new page
-      expect(page2.unroute).not.toHaveBeenCalled();
+      expect(page1.routes.size).toBe(1);
+      expect(page2.routes.size).toBe(1);
+      // All pages share the current settings
+      expect((await dispatch(page1, url, {url}))[SCENARIO_KEY]).toBe('second');
+      expect((await dispatch(page2, url, {url}))[SCENARIO_KEY]).toBe('second');
     });
 
-    test('disable() after switching pages unroutes the previous page', async () => {
+    test('disable() unroutes every page', async () => {
       const page1 = createPage();
       const page2 = createPage();
       const interceptor = new Playwright({urls: [url]});
@@ -401,12 +402,11 @@ describe('Playwright', () => {
       await interceptor.enableForPage(page2 as any);
       await interceptor.disable();
 
-      expect(page1.unroute).toHaveBeenCalledTimes(1);
       expect(page1.routes.size).toBe(0);
       expect(page2.routes.size).toBe(0);
     });
 
-    test('switching A -> B -> A leaves one route on A and none after disable()', async () => {
+    test('switching A -> B -> A keeps one route on each page', async () => {
       const pageA = createPage();
       const pageB = createPage();
       const interceptor = new Playwright({urls: [url]});
@@ -415,10 +415,9 @@ describe('Playwright', () => {
       await interceptor.enableForPage(pageB as any);
       await interceptor.enableForPage(pageA as any);
 
-      expect(pageB.routes.size).toBe(0);
+      expect(interceptor.page).toBe(pageA);
       expect(pageA.routes.size).toBe(1);
-      expect(pageA.route).toHaveBeenCalledTimes(2);
-      expect(pageA.unroute).toHaveBeenCalledTimes(1);
+      expect(pageB.routes.size).toBe(1);
 
       await interceptor.disable();
 
@@ -426,7 +425,7 @@ describe('Playwright', () => {
       expect(pageB.routes.size).toBe(0);
     });
 
-    test('skips unrouting a previous page that has been closed', async () => {
+    test('skips and forgets pages that have been closed', async () => {
       const page1 = createPage();
       const page2 = createPage();
       const interceptor = new Playwright({urls: [url]});
@@ -435,28 +434,29 @@ describe('Playwright', () => {
       page1.closed = true;
       await interceptor.enableForPage(page2 as any);
       await interceptor.disable();
-
-      expect(page1.unroute).not.toHaveBeenCalled();
-      expect(page2.routes.size).toBe(0);
-    });
-
-    test('switching contexts unroutes the old context and registers on the new one', async () => {
-      const context1 = createTarget();
-      const context2 = createTarget();
-      const interceptor = new Playwright({urls: [url]});
-
-      await interceptor.withContext(context1 as any).enable();
-      interceptor.context = context2 as any;
       await interceptor.enable();
 
-      expect(context1.unroute).toHaveBeenCalledTimes(1);
-      expect(context1.routes.size).toBe(0);
-      expect(context2.unroute).not.toHaveBeenCalled();
-      expect(context2.route).toHaveBeenCalledTimes(1);
+      expect(page1.unroute).not.toHaveBeenCalled();
+      expect(page1.route).toHaveBeenCalledTimes(1);
+      expect(page2.routes.size).toBe(1);
+    });
+
+    test('enable() after disable() re-applies to every open page', async () => {
+      const page1 = createPage();
+      const page2 = createPage();
+      const interceptor = new Playwright({urls: [url]});
+
+      await interceptor.enableForPage(page1 as any);
+      await interceptor.enableForPage(page2 as any);
+      await interceptor.disable();
+      await interceptor.enable();
+
+      expect(page1.routes.size).toBe(1);
+      expect(page2.routes.size).toBe(1);
     });
   });
 
-  describe('switching contexts', () => {
+  describe('multiple contexts', () => {
     function createContext() {
       const context = createTarget() as FakeTarget & {
         on: jest.Mock<(event: string, listener: () => void) => void>;
@@ -475,21 +475,24 @@ describe('Playwright', () => {
       return context;
     }
 
-    test('disable() after switching contexts unroutes the previous context', async () => {
+    test('keeps intercepting earlier contexts and disable() unroutes all of them', async () => {
       const context1 = createContext();
       const context2 = createContext();
       const interceptor = new Playwright({urls: [url]});
 
       await interceptor.enableForContext(context1 as any);
       await interceptor.enableForContext(context2 as any);
+
+      expect(context1.routes.size).toBe(1);
+      expect(context2.routes.size).toBe(1);
+
       await interceptor.disable();
 
-      expect(context1.unroute).toHaveBeenCalledTimes(1);
       expect(context1.routes.size).toBe(0);
       expect(context2.routes.size).toBe(0);
     });
 
-    test('skips unrouting a previous context that has been closed', async () => {
+    test('skips unrouting a context that has been closed', async () => {
       const context1 = createContext();
       const context2 = createContext();
       const interceptor = new Playwright({urls: [url]});
@@ -503,18 +506,15 @@ describe('Playwright', () => {
       expect(context2.routes.size).toBe(0);
     });
 
-    test('removes the close listener from a context once it is switched away from', async () => {
-      const context1 = createContext();
-      const context2 = createContext();
+    test('watches each context for close only once', async () => {
+      const context = createContext();
       const interceptor = new Playwright({urls: [url]});
 
-      await interceptor.enableForContext(context1 as any);
-      expect(context1.listeners.size).toBe(1);
+      await interceptor.enableForContext(context as any);
+      await interceptor.enableForContext(context as any);
 
-      await interceptor.enableForContext(context2 as any);
-
-      expect(context1.listeners.size).toBe(0);
-      expect(context2.listeners.size).toBe(1);
+      expect(context.on).toHaveBeenCalledTimes(1);
+      expect(context.on).toHaveBeenCalledWith('close', expect.any(Function));
     });
 
     test('removes the close listener when the context closes', async () => {
@@ -526,17 +526,6 @@ describe('Playwright', () => {
 
       expect(context.off).toHaveBeenCalledTimes(1);
       expect(context.listeners.size).toBe(0);
-    });
-
-    test('watches each context for close only once', async () => {
-      const context = createContext();
-      const interceptor = new Playwright({urls: [url]});
-
-      await interceptor.enableForContext(context as any);
-      await interceptor.enableForContext(context as any);
-
-      expect(context.on).toHaveBeenCalledTimes(1);
-      expect(context.on).toHaveBeenCalledWith('close', expect.any(Function));
     });
   });
 

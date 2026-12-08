@@ -7,12 +7,14 @@ import {scenarioNameFromFileAndTitle} from "../utils/scenario-name";
 import {setTestFramework, PLAYWRIGHT_FRAMEWORK} from "../utils/test-detection";
 import {Interceptor} from "./interceptor";
 
+type HandlerMap = Map<string, (route: PlaywrightRoute, req: PlaywrightRequest) => Promise<void>>;
+
 export class Playwright extends Interceptor {
   private appliedPlaywright: boolean = false;
-  private pageHandlers: Map<string, (route: PlaywrightRoute, req: PlaywrightRequest) => Promise<void>> = new Map();
-  private contextHandlers: Map<string, (route: PlaywrightRoute, req: PlaywrightRequest) => Promise<void>> = new Map();
-  private stalePages: Array<{ page: Page; handlers: Map<string, (route: PlaywrightRoute, req: PlaywrightRequest) => Promise<void>> }> = [];
-  private staleContexts: Array<{ context: BrowserContext; handlers: Map<string, (route: PlaywrightRoute, req: PlaywrightRequest) => Promise<void>> }> = [];
+  // Every page/context interception was set up for, with its registered route handlers.
+  // All of them share the same settings, so enable()/disable() apply to all of them.
+  private pages: Map<Page, HandlerMap> = new Map();
+  private contexts: Map<BrowserContext, HandlerMap> = new Map();
   private closedContexts: WeakSet<BrowserContext> = new WeakSet();
   private contextCloseListeners: WeakMap<BrowserContext, () => void> = new WeakMap();
   private _page: Page | null = null;
@@ -50,15 +52,11 @@ export class Playwright extends Interceptor {
     return this._page;
   }
 
-  // Sets the current page for request interception.
-  // If the page changes, the previous page's routes are queued and unrouted on the next enable()/disable().
+  // Sets the current page and adds it to the pages being intercepted.
+  // Previously set pages stay intercepted with the same settings until disable().
   set page(page: Page) {
-    if (this._page && this._page !== page) {
-      if (this.pageHandlers.size) {
-        // Remember the old page's routes so restore() can unroute them
-        this.stalePages.push({ page: this._page, handlers: this.pageHandlers });
-      }
-      this.pageHandlers = new Map();
+    if (!this.pages.has(page)) {
+      this.pages.set(page, new Map());
     }
 
     this._page = page;
@@ -71,13 +69,9 @@ export class Playwright extends Interceptor {
   // Sets the browser context for request interception.
   // This enables intercepting requests from browser extensions, service workers, and all pages in the context.
   set context(context: BrowserContext | null) {
-    // If the context changes, the previous context's routes are queued and unrouted on the next enable()/disable().
-    if (this._context && this._context !== context) {
-      if (this.contextHandlers.size) {
-        // Remember the old context's routes so restore() can unroute them
-        this.staleContexts.push({ context: this._context, handlers: this.contextHandlers });
-      }
-      this.contextHandlers = new Map();
+    // Previously set contexts stay intercepted with the same settings until disable().
+    if (context && !this.contexts.has(context)) {
+      this.contexts.set(context, new Map());
     }
 
     this._context = context;
@@ -185,57 +179,54 @@ export class Playwright extends Interceptor {
     return await this.enable(settings);
   }
 
-  // Applies HTTP request interception to the current page and/or context.
+  // Applies HTTP request interception to every open page and context that has been set.
   // Sets URL filters if provided, and decorates Playwright to inject custom headers.
   protected async decorate() {
-    // Apply to page if set
-    if (this._page && !this._page.isClosed()) {
-      await this.decoratePlaywright(this._page, this.pageHandlers);
+    this.pruneClosedTargets();
+
+    for (const [page, handlers] of this.pages) {
+      await this.decoratePlaywright(page, handlers);
     }
 
-    // Apply to context if set
-    if (this._context) {
-      this.watchContextClose(this._context);
-      await this.decoratePlaywright(this._context, this.contextHandlers);
+    for (const [context, handlers] of this.contexts) {
+      this.watchContextClose(context);
+      await this.decoratePlaywright(context, handlers);
     }
-  } 
+  }
 
   // Clears all HTTP request interceptors. Unroutes all registered routes and resets the
   // appliedPlaywright flag. Returns a promise resolving to the session ID.
   protected async restore() {
-    // Unroute pages that were switched away from
-    for (const { page, handlers } of this.stalePages.splice(0)) {
-      if (!page.isClosed()) {
-        await this.restoreTarget(page, handlers);
-      }
-    }
-
-    // Unroute contexts that were switched away from
-    for (const { context, handlers } of this.staleContexts.splice(0)) {
-      if (!this.closedContexts.has(context)) {
-        await this.restoreTarget(context, handlers);
-      }
-
-      if (context !== this._context) {
-        this.unwatchContextClose(context);
-      }
-    }
-
     if (!this.appliedPlaywright) {
       return;
     }
 
-    // Restore page routes
-    if (this._page && !this._page.isClosed()) {
-      await this.restoreTarget(this._page, this.pageHandlers);
+    this.pruneClosedTargets();
+
+    for (const [page, handlers] of this.pages) {
+      await this.restoreTarget(page, handlers);
     }
 
-    // Restore context routes
-    if (this._context) {
-      await this.restoreTarget(this._context, this.contextHandlers);
+    for (const [context, handlers] of this.contexts) {
+      await this.restoreTarget(context, handlers);
     }
-    
+
     this.appliedPlaywright = false;
+  }
+
+  // Forgets pages and contexts that have closed; Playwright already dropped their routes
+  private pruneClosedTargets() {
+    for (const page of this.pages.keys()) {
+      if (page.isClosed()) {
+        this.pages.delete(page);
+      }
+    }
+
+    for (const context of this.contexts.keys()) {
+      if (this.closedContexts.has(context)) {
+        this.contexts.delete(context);
+      }
+    }
   }
 
   // BrowserContext has no isClosed(), so track its 'close' event instead
