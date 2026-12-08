@@ -11,6 +11,7 @@ export class Playwright extends Interceptor {
   private appliedPlaywright: boolean = false;
   private pageHandlers: Map<string, (route: PlaywrightRoute, req: PlaywrightRequest) => Promise<void>> = new Map();
   private contextHandlers: Map<string, (route: PlaywrightRoute, req: PlaywrightRequest) => Promise<void>> = new Map();
+  private stalePages: Array<{ page: Page; handlers: Map<string, (route: PlaywrightRoute, req: PlaywrightRequest) => Promise<void>> }> = [];
   private _page: Page | null = null;
   private _context: BrowserContext | null = null;
 
@@ -47,11 +48,14 @@ export class Playwright extends Interceptor {
   }
 
   // Sets the current page for request interception.
-  // Clears any existing handlers if the page changes to avoid duplicate route registrations.
+  // If the page changes, the previous page's routes are queued and unrouted on the next enable()/disable().
   set page(page: Page) {
-    // Clear handlers if page changed (Playwright will clean up routes when page closes)
     if (this._page && this._page !== page) {
-      this.pageHandlers.clear();
+      if (this.pageHandlers.size) {
+        // Remember the old page's routes so restore() can unroute them
+        this.stalePages.push({ page: this._page, handlers: this.pageHandlers });
+      }
+      this.pageHandlers = new Map();
     }
 
     this._page = page;
@@ -191,6 +195,13 @@ export class Playwright extends Interceptor {
   // Clears all HTTP request interceptors. Unroutes all registered routes and resets the
   // appliedPlaywright flag. Returns a promise resolving to the session ID.
   protected async restore() {
+    // Unroute pages that were switched away from
+    for (const { page, handlers } of this.stalePages.splice(0)) {
+      if (!page.isClosed()) {
+        await this.restoreTarget(page, handlers);
+      }
+    }
+
     if (!this.appliedPlaywright) {
       return;
     }
