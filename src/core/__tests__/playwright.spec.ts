@@ -440,7 +440,7 @@ describe('Playwright', () => {
       expect(page2.routes.size).toBe(0);
     });
 
-    test('switching contexts drops handlers for the old context', async () => {
+    test('switching contexts unroutes the old context and registers on the new one', async () => {
       const context1 = createTarget();
       const context2 = createTarget();
       const interceptor = new Playwright({urls: [url]});
@@ -449,6 +449,8 @@ describe('Playwright', () => {
       interceptor.context = context2 as any;
       await interceptor.enable();
 
+      expect(context1.unroute).toHaveBeenCalledTimes(1);
+      expect(context1.routes.size).toBe(0);
       expect(context2.unroute).not.toHaveBeenCalled();
       expect(context2.route).toHaveBeenCalledTimes(1);
     });
@@ -458,13 +460,18 @@ describe('Playwright', () => {
     function createContext() {
       const context = createTarget() as FakeTarget & {
         on: jest.Mock<(event: string, listener: () => void) => void>;
+        off: jest.Mock<(event: string, listener: () => void) => void>;
         close: () => void;
+        listeners: Set<() => void>;
       };
-      const listeners: Array<() => void> = [];
+      context.listeners = new Set();
       context.on = jest.fn((_event: string, listener: () => void) => {
-        listeners.push(listener);
+        context.listeners.add(listener);
       });
-      context.close = () => listeners.forEach((listener) => listener());
+      context.off = jest.fn((_event: string, listener: () => void) => {
+        context.listeners.delete(listener);
+      });
+      context.close = () => [...context.listeners].forEach((listener) => listener());
       return context;
     }
 
@@ -494,6 +501,31 @@ describe('Playwright', () => {
 
       expect(context1.unroute).not.toHaveBeenCalled();
       expect(context2.routes.size).toBe(0);
+    });
+
+    test('removes the close listener from a context once it is switched away from', async () => {
+      const context1 = createContext();
+      const context2 = createContext();
+      const interceptor = new Playwright({urls: [url]});
+
+      await interceptor.enableForContext(context1 as any);
+      expect(context1.listeners.size).toBe(1);
+
+      await interceptor.enableForContext(context2 as any);
+
+      expect(context1.listeners.size).toBe(0);
+      expect(context2.listeners.size).toBe(1);
+    });
+
+    test('removes the close listener when the context closes', async () => {
+      const context = createContext();
+      const interceptor = new Playwright({urls: [url]});
+
+      await interceptor.enableForContext(context as any);
+      context.close();
+
+      expect(context.off).toHaveBeenCalledTimes(1);
+      expect(context.listeners.size).toBe(0);
     });
 
     test('watches each context for close only once', async () => {

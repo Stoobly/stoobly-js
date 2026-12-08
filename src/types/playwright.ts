@@ -20,7 +20,8 @@ export interface BrowserContext {
     ) => void
   ) => void,
   unroute: (url: string | RegExp, handler: (route: any, req: any) => Promise<void>) => void,
-  on?: (event: 'close', listener: () => void) => void
+  on?: (event: 'close', listener: () => void) => void,
+  off?: (event: 'close', listener: () => void) => void
 }
 
 export interface Route {

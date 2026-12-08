@@ -14,7 +14,7 @@ export class Playwright extends Interceptor {
   private stalePages: Array<{ page: Page; handlers: Map<string, (route: PlaywrightRoute, req: PlaywrightRequest) => Promise<void>> }> = [];
   private staleContexts: Array<{ context: BrowserContext; handlers: Map<string, (route: PlaywrightRoute, req: PlaywrightRequest) => Promise<void>> }> = [];
   private closedContexts: WeakSet<BrowserContext> = new WeakSet();
-  private watchedContexts: WeakSet<BrowserContext> = new WeakSet();
+  private contextCloseListeners: WeakMap<BrowserContext, () => void> = new WeakMap();
   private _page: Page | null = null;
   private _context: BrowserContext | null = null;
 
@@ -215,6 +215,10 @@ export class Playwright extends Interceptor {
       if (!this.closedContexts.has(context)) {
         await this.restoreTarget(context, handlers);
       }
+
+      if (context !== this._context) {
+        this.unwatchContextClose(context);
+      }
     }
 
     if (!this.appliedPlaywright) {
@@ -236,12 +240,27 @@ export class Playwright extends Interceptor {
 
   // BrowserContext has no isClosed(), so track its 'close' event instead
   private watchContextClose(context: BrowserContext) {
-    if (this.watchedContexts.has(context) || typeof context.on !== 'function') {
+    if (this.contextCloseListeners.has(context) || typeof context.on !== 'function') {
       return;
     }
 
-    this.watchedContexts.add(context);
-    context.on('close', () => this.closedContexts.add(context));
+    const listener = () => {
+      this.closedContexts.add(context);
+      this.unwatchContextClose(context);
+    };
+    this.contextCloseListeners.set(context, listener);
+    context.on('close', listener);
+  }
+
+  // Removes the 'close' listener so the context no longer holds a reference to this interceptor
+  private unwatchContextClose(context: BrowserContext) {
+    const listener = this.contextCloseListeners.get(context);
+    if (!listener) {
+      return;
+    }
+
+    this.contextCloseListeners.delete(context);
+    context.off?.('close', listener);
   }
 
   private async restoreTarget(
