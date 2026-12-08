@@ -19,7 +19,9 @@ export interface BrowserContext {
       request: { headers: () => any; method: () => string; url: () => string }
     ) => void
   ) => void,
-  unroute: (url: string | RegExp, handler: (route: any, req: any) => Promise<void>) => void
+  unroute: (url: string | RegExp, handler: (route: any, req: any) => Promise<void>) => void,
+  on?: (event: 'close', listener: () => void) => void,
+  off?: (event: 'close', listener: () => void) => void
 }
 
 export interface Route {

@@ -11,6 +11,10 @@ export class Playwright extends Interceptor {
   private appliedPlaywright: boolean = false;
   private pageHandlers: Map<string, (route: PlaywrightRoute, req: PlaywrightRequest) => Promise<void>> = new Map();
   private contextHandlers: Map<string, (route: PlaywrightRoute, req: PlaywrightRequest) => Promise<void>> = new Map();
+  private stalePages: Array<{ page: Page; handlers: Map<string, (route: PlaywrightRoute, req: PlaywrightRequest) => Promise<void>> }> = [];
+  private staleContexts: Array<{ context: BrowserContext; handlers: Map<string, (route: PlaywrightRoute, req: PlaywrightRequest) => Promise<void>> }> = [];
+  private closedContexts: WeakSet<BrowserContext> = new WeakSet();
+  private contextCloseListeners: WeakMap<BrowserContext, () => void> = new WeakMap();
   private _page: Page | null = null;
   private _context: BrowserContext | null = null;
 
@@ -47,11 +51,14 @@ export class Playwright extends Interceptor {
   }
 
   // Sets the current page for request interception.
-  // Clears any existing handlers if the page changes to avoid duplicate route registrations.
+  // If the page changes, the previous page's routes are queued and unrouted on the next enable()/disable().
   set page(page: Page) {
-    // Clear handlers if page changed (Playwright will clean up routes when page closes)
     if (this._page && this._page !== page) {
-      this.pageHandlers.clear();
+      if (this.pageHandlers.size) {
+        // Remember the old page's routes so restore() can unroute them
+        this.stalePages.push({ page: this._page, handlers: this.pageHandlers });
+      }
+      this.pageHandlers = new Map();
     }
 
     this._page = page;
@@ -64,9 +71,13 @@ export class Playwright extends Interceptor {
   // Sets the browser context for request interception.
   // This enables intercepting requests from browser extensions, service workers, and all pages in the context.
   set context(context: BrowserContext | null) {
-    // Clear handlers if context changed
+    // If the context changes, the previous context's routes are queued and unrouted on the next enable()/disable().
     if (this._context && this._context !== context) {
-      this.contextHandlers.clear();
+      if (this.contextHandlers.size) {
+        // Remember the old context's routes so restore() can unroute them
+        this.staleContexts.push({ context: this._context, handlers: this.contextHandlers });
+      }
+      this.contextHandlers = new Map();
     }
 
     this._context = context;
@@ -184,6 +195,7 @@ export class Playwright extends Interceptor {
 
     // Apply to context if set
     if (this._context) {
+      this.watchContextClose(this._context);
       await this.decoratePlaywright(this._context, this.contextHandlers);
     }
   } 
@@ -191,6 +203,24 @@ export class Playwright extends Interceptor {
   // Clears all HTTP request interceptors. Unroutes all registered routes and resets the
   // appliedPlaywright flag. Returns a promise resolving to the session ID.
   protected async restore() {
+    // Unroute pages that were switched away from
+    for (const { page, handlers } of this.stalePages.splice(0)) {
+      if (!page.isClosed()) {
+        await this.restoreTarget(page, handlers);
+      }
+    }
+
+    // Unroute contexts that were switched away from
+    for (const { context, handlers } of this.staleContexts.splice(0)) {
+      if (!this.closedContexts.has(context)) {
+        await this.restoreTarget(context, handlers);
+      }
+
+      if (context !== this._context) {
+        this.unwatchContextClose(context);
+      }
+    }
+
     if (!this.appliedPlaywright) {
       return;
     }
@@ -206,6 +236,31 @@ export class Playwright extends Interceptor {
     }
     
     this.appliedPlaywright = false;
+  }
+
+  // BrowserContext has no isClosed(), so track its 'close' event instead
+  private watchContextClose(context: BrowserContext) {
+    if (this.contextCloseListeners.has(context) || typeof context.on !== 'function') {
+      return;
+    }
+
+    const listener = () => {
+      this.closedContexts.add(context);
+      this.unwatchContextClose(context);
+    };
+    this.contextCloseListeners.set(context, listener);
+    context.on('close', listener);
+  }
+
+  // Removes the 'close' listener so the context no longer holds a reference to this interceptor
+  private unwatchContextClose(context: BrowserContext) {
+    const listener = this.contextCloseListeners.get(context);
+    if (!listener) {
+      return;
+    }
+
+    this.contextCloseListeners.delete(context);
+    context.off?.('close', listener);
   }
 
   private async restoreTarget(
