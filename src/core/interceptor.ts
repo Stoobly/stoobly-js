@@ -696,7 +696,6 @@ export class Interceptor {
         const stooblyHeaders = self.decorateHeaders({});
         self.applyUrlSpecificHeaders(stooblyHeaders, self.findMatchingUrl(url));
         self.applyRequestSequenceIdHeader(stooblyHeaders, method, url);
-        self.filterOverwriteHeader(stooblyHeaders, url, urlsToVisit);
 
         // As with native fetch, init.headers replace the Request's own headers.
         const appHeaders = headerEntries(
@@ -711,7 +710,11 @@ export class Interceptor {
           }
         });
 
-        init = {...init, headers: {...headers, ...stooblyHeaders}};
+        Object.assign(headers, stooblyHeaders);
+        // Filter after merging so app-supplied overwrite headers are dropped too.
+        self.filterOverwriteHeader(headers, url, urlsToVisit);
+
+        init = {...init, headers};
       }
 
       return original(input, init);

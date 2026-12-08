@@ -1443,6 +1443,30 @@ describe('Interceptor', () => {
         }),
       });
     });
+
+    test('drops overwrite headers passed by the app after the first request', async () => {
+      await fetch(allowedUrl);
+      fetchMock.mockClear();
+
+      await fetch(allowedUrl, {
+        headers: {
+          [RECORD_ORDER]: RecordOrder.Overwrite,
+          [OVERWRITE_ID]: 'stale-id',
+        },
+      });
+
+      expect(fetchMock).toHaveBeenCalledWith(allowedUrl, {
+        headers: expect.not.objectContaining({
+          [RECORD_ORDER]: expect.anything(),
+        }),
+      });
+
+      expect(fetchMock).toHaveBeenCalledWith(allowedUrl, {
+        headers: expect.not.objectContaining({
+          [OVERWRITE_ID]: expect.anything(),
+        }),
+      });
+    });
   });
 
   describe('applyRecord with RecordOrder.Overwrite per URL pattern (RegExp)', () => {
