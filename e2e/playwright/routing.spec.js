@@ -268,6 +268,46 @@ test.describe('Page lifecycle', () => {
     expect(body[header(SCENARIO_KEY)]).toEqual('after-close');
   });
 
+  test('disable() after switching contexts also stops intercepting the previous context', async ({
+    browser,
+    stooblyInterceptor,
+  }) => {
+    const context1 = await browser.newContext();
+    const context2 = await browser.newContext();
+    try {
+      await stooblyInterceptor.withScenarioKey('context-switch-key').enableForContext(context1);
+      await stooblyInterceptor.enableForContext(context2);
+      await stooblyInterceptor.disable();
+
+      const body = await gotoAndReadHeaders(await context1.newPage());
+      expect(body[header(INTERCEPT_ACTIVE)]).toBeUndefined();
+      expect(body[header(SCENARIO_KEY)]).toBeUndefined();
+    } finally {
+      await context1.close();
+      await context2.close();
+    }
+  });
+
+  test('switching away from a closed context does not warn', async ({ browser, stooblyInterceptor }) => {
+    const context1 = await browser.newContext();
+    const context2 = await browser.newContext();
+    await stooblyInterceptor.enableForContext(context1);
+    await context1.close();
+
+    const warnings = [];
+    const originalWarn = console.warn;
+    console.warn = (...args) => warnings.push(args.join(' '));
+    try {
+      await stooblyInterceptor.enableForContext(context2);
+      await stooblyInterceptor.disable();
+    } finally {
+      console.warn = originalWarn;
+      await context2.close();
+    }
+
+    expect(warnings).toEqual([]);
+  });
+
   test('disable() warns instead of throwing when unroute fails on a closed context', async ({
     browser,
     stooblyInterceptor,

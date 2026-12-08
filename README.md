@@ -335,7 +335,7 @@ test.beforeEach(async ({ context, page }, testInfo) => {
 
 **Note:** You can use `withContext()` alone, `withPage()` alone, or both together. When both are used, routes are applied to both the page and context, ensuring comprehensive request interception.
 
-**Note:** `withPage()` intercepts one page at a time. Switching to another page with `withPage()` / `enableForPage()` stops intercepting the previous page. To intercept several pages at once, use `withContext()`.
+**Note:** `withPage()` intercepts one page at a time. Switching to another page with `withPage()` / `enableForPage()` stops intercepting the previous page. To intercept several pages at once, use `withContext()`. Likewise, switching contexts with `withContext()` / `enableForContext()` stops intercepting the previous context.
 
 ## Testing
 

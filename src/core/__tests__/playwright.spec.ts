@@ -454,6 +454,60 @@ describe('Playwright', () => {
     });
   });
 
+  describe('switching contexts', () => {
+    function createContext() {
+      const context = createTarget() as FakeTarget & {
+        on: jest.Mock<(event: string, listener: () => void) => void>;
+        close: () => void;
+      };
+      const listeners: Array<() => void> = [];
+      context.on = jest.fn((_event: string, listener: () => void) => {
+        listeners.push(listener);
+      });
+      context.close = () => listeners.forEach((listener) => listener());
+      return context;
+    }
+
+    test('disable() after switching contexts unroutes the previous context', async () => {
+      const context1 = createContext();
+      const context2 = createContext();
+      const interceptor = new Playwright({urls: [url]});
+
+      await interceptor.enableForContext(context1 as any);
+      await interceptor.enableForContext(context2 as any);
+      await interceptor.disable();
+
+      expect(context1.unroute).toHaveBeenCalledTimes(1);
+      expect(context1.routes.size).toBe(0);
+      expect(context2.routes.size).toBe(0);
+    });
+
+    test('skips unrouting a previous context that has been closed', async () => {
+      const context1 = createContext();
+      const context2 = createContext();
+      const interceptor = new Playwright({urls: [url]});
+
+      await interceptor.enableForContext(context1 as any);
+      context1.close();
+      await interceptor.enableForContext(context2 as any);
+      await interceptor.disable();
+
+      expect(context1.unroute).not.toHaveBeenCalled();
+      expect(context2.routes.size).toBe(0);
+    });
+
+    test('watches each context for close only once', async () => {
+      const context = createContext();
+      const interceptor = new Playwright({urls: [url]});
+
+      await interceptor.enableForContext(context as any);
+      await interceptor.enableForContext(context as any);
+
+      expect(context.on).toHaveBeenCalledTimes(1);
+      expect(context.on).toHaveBeenCalledWith('close', expect.any(Function));
+    });
+  });
+
   describe('aliases', () => {
     test('enableForPage() sets the page and enables', async () => {
       const page = createPage();
