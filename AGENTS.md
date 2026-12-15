@@ -23,7 +23,7 @@ Node `>=20` (CI runs 20, 22, 24 and 26). Install with `npm ci`.
 
 ### Linting
 
-ESLint + Prettier (`.eslintrc.js`, `.prettierrc`). The existing code is not lint-clean, so lint only the files you change:
+ESLint + Prettier (`.eslintrc.js`, `.prettierrc`). `npm run lint` currently fails because it points at a `./test` path that does not exist, and even once fixed it would run `--fix` over all of `src`, which is not lint-clean. Lint only the files you change:
 
 ```
 npx eslint --ext .js,.ts <changed files>
@@ -48,10 +48,10 @@ npx eslint --ext .js,.ts <changed files>
 
 - Branches are named `<issue-number>-<short-slug>` and PRs target `main`.
 - `main` merges through a merge queue with squash merges. The required check is **Tests passed** (`.github/workflows/ci-tests.yaml`).
-- Release-drafter files PRs by label: `feature`/`enhancement`, `fix`/`bug`, `chore`.
+- Release-drafter files PRs by label: `feature`/`enhancement`, `fix`/`bugfix`/`bug`, `chore`.
 
 ## Don't
 
-- Run `npm run lint`: it runs `--fix` over all of `src`, rewriting unrelated files, and fails on a missing `./test` path.
+- Run `npm run lint` (see Linting above).
 - Edit or commit `dist/` or `docs/` (generated).
 - Bump versions, push tags, or publish to npm unless asked.
