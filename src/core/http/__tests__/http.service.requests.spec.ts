@@ -4,7 +4,6 @@
 // Sends real axios requests to a local server; http.service.spec.ts mocks axios.
 import {
   afterAll,
-  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -61,12 +60,10 @@ describe('HttpService with real requests', () => {
     received = [];
   });
 
-  afterEach(() => {
-    server.closeAllConnections();
-  });
-
   afterAll(async () => {
     axios.defaults.proxy = originalProxy;
+    // Only here: axios reuses connections between tests on Node 20+.
+    server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
   });
 
