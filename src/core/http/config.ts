@@ -3,7 +3,7 @@ import HttpService from './http.service';
 import {QueryParams} from './types';
 
 export default class ConfigResource {
-  CONFIGS_ENDPOINT = '/configs';
+  CONFIGS_ENDPOINT = '/settings';
 
   httpService: HttpService;
 
