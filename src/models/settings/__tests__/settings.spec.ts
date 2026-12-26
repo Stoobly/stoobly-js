@@ -2,18 +2,18 @@ import axios from 'axios';
 import {describe, expect, it} from '@jest/globals';
 
 import {DEFAULT_UI_URL} from '@constants/config';
-import {ConfigResource, HttpService} from '@core/http';
-import {Config, Scenario} from '@models/config';
+import {SettingsResource, HttpService} from '@core/http';
+import {Settings, Scenario} from '@models/settings';
 
 jest.mock('axios');
 
-describe('config', () => {
-  let config: Config;
+describe('settings', () => {
+  let settings: Settings;
 
   beforeAll(() => {
     const httpService = new HttpService(DEFAULT_UI_URL);
-    const resource = new ConfigResource(httpService);
-    config = new Config(resource);
+    const resource = new SettingsResource(httpService);
+    settings = new Settings(resource);
   });
 
   afterEach(() => {
@@ -21,17 +21,17 @@ describe('config', () => {
   });
 
   it('has dump method', async () => {
-    await config.dump();
+    await settings.dump();
     expect(axios.get).toHaveBeenCalledTimes(1);
   });
 
   it('has summary method', async () => {
-    await config.summary();
+    await settings.summary();
     expect(axios.get).toHaveBeenCalledTimes(1);
   });
 
   it('has scenario method', () => {
-    const scenario = config.scenario;
+    const scenario = settings.scenario;
     expect(scenario).toBeInstanceOf(Scenario);
   });
 });

@@ -6,7 +6,7 @@ import {Cypress} from '@core/cypress';
 import {HttpService} from '@core/http';
 import {Interceptor} from '@core/interceptor';
 import {Playwright} from '@core/playwright';
-import {Config} from '@models/config';
+import {Settings} from '@models/settings';
 
 import Stoobly from '../stoobly';
 
@@ -21,9 +21,9 @@ describe('stoobly', () => {
     (global as any).window = originalWindow;
   });
 
-  it('has config property', () => {
+  it('has settings property', () => {
     const stoobly = new Stoobly();
-    expect(stoobly.config).toBeInstanceOf(Config);
+    expect(stoobly.settings).toBeInstanceOf(Settings);
   });
 
   it('handles case when no test framework is detected', () => {
@@ -94,7 +94,7 @@ describe('stoobly', () => {
 
       expect(stoobly.httpService).toBeInstanceOf(HttpService);
       expect(stoobly.httpService).not.toBe(before);
-      expect(stoobly.config.resource.httpService.apiUrl).toBe(
+      expect(stoobly.settings.resource.httpService.apiUrl).toBe(
         'http://agent:4200'
       );
     });
