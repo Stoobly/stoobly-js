@@ -6,8 +6,8 @@
     "src/core/interceptor.ts",
     "src/core/cypress.ts",
     "src/core/playwright.ts",
-    "src/models/config/config.ts",
-    "src/models/config/scenario.ts"
+    "src/models/settings/settings.ts",
+    "src/models/settings/scenario.ts"
   ],
   "out": "docs"
 }
