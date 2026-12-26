@@ -121,43 +121,43 @@ describe('ConfigResource', () => {
     jest.clearAllMocks();
   });
 
-  it('show() GETs /configs', async () => {
+  it('show() GETs /settings', async () => {
     await resource.show({a: '1'});
     expect(mockedAxios.get).toHaveBeenCalledWith(
-      `${apiUrl}/configs?a=1`,
+      `${apiUrl}/settings?a=1`,
       undefined
     );
   });
 
-  it('summary() GETs /configs/summary', async () => {
+  it('summary() GETs /settings/summary', async () => {
     await resource.summary();
     expect(mockedAxios.get).toHaveBeenCalledWith(
-      `${apiUrl}/configs/summary`,
+      `${apiUrl}/settings/summary`,
       undefined
     );
   });
 
-  it('policies() GETs /configs/policies', async () => {
+  it('policies() GETs /settings/policies', async () => {
     await resource.policies();
     expect(mockedAxios.get).toHaveBeenCalledWith(
-      `${apiUrl}/configs/policies`,
+      `${apiUrl}/settings/policies`,
       undefined
     );
   });
 
-  it('create() POSTs to /configs', async () => {
+  it('create() POSTs to /settings', async () => {
     await resource.create({a: 1});
     expect(mockedAxios.post).toHaveBeenCalledWith(
-      `${apiUrl}/configs`,
+      `${apiUrl}/settings`,
       {a: 1},
       undefined
     );
   });
 
-  it('update() PUTs to /configs', async () => {
+  it('update() PUTs to /settings', async () => {
     await resource.update({a: 1});
     expect(mockedAxios.put).toHaveBeenCalledWith(
-      `${apiUrl}/configs`,
+      `${apiUrl}/settings`,
       {a: 1},
       undefined
     );
