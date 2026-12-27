@@ -689,23 +689,40 @@ export class Interceptor {
       const url = input instanceof Request ? input.url : input.toString();
 
       if (self.allowedUrl(url)) {
-        if (!init) {
-          init = {};
-        }
-
-        if (!init.headers) {
-          init.headers = {};
-        }
-
         const method =
-          init.method ||
+          init?.method ||
           (input instanceof Request ? input.method : 'GET');
-        
-        const headers = self.decorateHeaders(init.headers as Record<string, string>);
-        self.applyUrlSpecificHeaders(headers, self.findMatchingUrl(url));
-        self.applyRequestSequenceIdHeader(headers, method, url);
+
+        const stooblyHeaders = self.decorateHeaders({});
+        self.applyUrlSpecificHeaders(stooblyHeaders, self.findMatchingUrl(url));
+        self.applyRequestSequenceIdHeader(stooblyHeaders, method, url);
+
+        // As with native fetch, init.headers replace the Request's own headers.
+        const appHeaders = headerEntries(
+          init?.headers ?? (input instanceof Request ? input.headers : undefined)
+        );
+        // Stoobly headers win over app headers of the same name, in any case.
+        const stooblyKeys = new Set(Object.keys(stooblyHeaders).map((key) => key.toLowerCase()));
+        const headers: Record<string, string> = {};
+        const names = new Map<string, string>();
+        appHeaders.forEach(([key, value]) => {
+          const lower = key.toLowerCase();
+          if (stooblyKeys.has(lower)) {
+            return;
+          }
+
+          // Use canonical names for overwrite headers so filterOverwriteHeader sees them.
+          const name = names.get(lower) ?? OVERWRITE_HEADER_NAMES[lower] ?? key;
+          // Join repeated names like Headers.append does.
+          headers[name] = names.has(lower) ? `${headers[name]}, ${value}` : value;
+          names.set(lower, name);
+        });
+
+        Object.assign(headers, stooblyHeaders);
+        // Filter after merging so app-supplied overwrite headers are dropped too.
         self.filterOverwriteHeader(headers, url, urlsToVisit);
-        init.headers = headers;
+
+        init = {...init, headers};
       }
 
       return original(input, init);
@@ -753,4 +770,32 @@ export class Interceptor {
 
     this.appliedXMLHttpRequestOpen = true;
   }
+}
+
+const OVERWRITE_HEADER_NAMES: Record<string, string> = {
+  [RECORD_ORDER.toLowerCase()]: RECORD_ORDER,
+  [OVERWRITE_ID.toLowerCase()]: OVERWRITE_ID,
+};
+
+/**
+ * Returns the entries of any fetch `HeadersInit` (Headers instance, [key, value] array
+ * or plain object), keeping the key casing of arrays and plain objects.
+ */
+function headerEntries(init?: HeadersInit): [string, string][] {
+  if (!init) {
+    return [];
+  }
+
+  if (Array.isArray(init)) {
+    return init.map(([key, value]) => [key, value]);
+  }
+
+  // Duck-typed so Headers from another realm or a polyfill also work.
+  if (typeof (init as Headers).forEach === 'function') {
+    const entries: [string, string][] = [];
+    (init as Headers).forEach((value, key) => entries.push([key, value]));
+    return entries;
+  }
+
+  return Object.entries(init as Record<string, string>);
 }
