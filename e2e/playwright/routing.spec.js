@@ -217,15 +217,11 @@ test.describe('Page lifecycle', () => {
     expect(body[header(SCENARIO_KEY)]).toBeUndefined();
   });
 
-  // Known issue: switching pages drops the old page's handlers without unrouting them,
-  // so the previous page keeps getting Stoobly headers after disable().
   test('disable() after switching pages also stops intercepting the previous page', async ({
     context,
     page,
     stooblyInterceptor,
   }) => {
-    test.fail();
-
     await stooblyInterceptor.withScenarioKey('switch-key').enableForPage(page);
     const page2 = await context.newPage();
     await stooblyInterceptor.enableForPage(page2);
@@ -234,6 +230,20 @@ test.describe('Page lifecycle', () => {
     const body = await gotoAndReadHeaders(page);
     expect(body[header(SCENARIO_KEY)]).toBeUndefined();
     expect(body[header(SESSION_ID)]).toBeUndefined();
+  });
+
+  test('switching pages keeps intercepting the previous page with the current settings', async ({
+    context,
+    page,
+    stooblyInterceptor,
+  }) => {
+    await stooblyInterceptor.withScenarioKey('first-key').enableForPage(page);
+    const page2 = await context.newPage();
+    await stooblyInterceptor.withScenarioKey('second-key').enableForPage(page2);
+
+    const body = await gotoAndReadHeaders(page);
+    expect(body[header(INTERCEPT_ACTIVE)]).toBe('1');
+    expect(body[header(SCENARIO_KEY)]).toEqual('second-key');
   });
 
   test('disable() succeeds after the page is closed', async ({ page, stooblyInterceptor }) => {
@@ -256,7 +266,66 @@ test.describe('Page lifecycle', () => {
     expect(body[header(SCENARIO_KEY)]).toEqual('after-close');
   });
 
-  test('disable() warns instead of throwing when unroute fails on a closed context', async ({
+  test('disable() after switching contexts also stops intercepting the previous context', async ({
+    browser,
+    stooblyInterceptor,
+  }) => {
+    const context1 = await browser.newContext();
+    const context2 = await browser.newContext();
+    try {
+      await stooblyInterceptor.withScenarioKey('context-switch-key').enableForContext(context1);
+      await stooblyInterceptor.enableForContext(context2);
+      await stooblyInterceptor.disable();
+
+      const body = await gotoAndReadHeaders(await context1.newPage());
+      expect(body[header(INTERCEPT_ACTIVE)]).toBeUndefined();
+      expect(body[header(SCENARIO_KEY)]).toBeUndefined();
+    } finally {
+      await context1.close();
+      await context2.close();
+    }
+  });
+
+  test('switching contexts keeps intercepting the previous context', async ({
+    browser,
+    stooblyInterceptor,
+  }) => {
+    const context1 = await browser.newContext();
+    const context2 = await browser.newContext();
+    try {
+      await stooblyInterceptor.withScenarioKey('context-key').enableForContext(context1);
+      await stooblyInterceptor.enableForContext(context2);
+
+      const body = await gotoAndReadHeaders(await context1.newPage());
+      expect(body[header(INTERCEPT_ACTIVE)]).toBe('1');
+      expect(body[header(SCENARIO_KEY)]).toEqual('context-key');
+    } finally {
+      await context1.close();
+      await context2.close();
+    }
+  });
+
+  test('switching away from a closed context does not warn', async ({ browser, stooblyInterceptor }) => {
+    const context1 = await browser.newContext();
+    const context2 = await browser.newContext();
+    await stooblyInterceptor.enableForContext(context1);
+    await context1.close();
+
+    const warnings = [];
+    const originalWarn = console.warn;
+    console.warn = (...args) => warnings.push(args.join(' '));
+    try {
+      await stooblyInterceptor.enableForContext(context2);
+      await stooblyInterceptor.disable();
+    } finally {
+      console.warn = originalWarn;
+      await context2.close();
+    }
+
+    expect(warnings).toEqual([]);
+  });
+
+  test('disable() skips a closed context without warning', async ({
     browser,
     stooblyInterceptor,
   }) => {
@@ -273,7 +342,7 @@ test.describe('Page lifecycle', () => {
       console.warn = originalWarn;
     }
 
-    expect(warnings.some((w) => w.startsWith('Failed to unroute:'))).toBe(true);
+    expect(warnings).toEqual([]);
   });
 });
 
