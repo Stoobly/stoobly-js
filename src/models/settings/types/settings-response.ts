@@ -11,7 +11,7 @@ import {
 
 import { HTTP_METHOD } from '.';
 
-export interface AgentConfigResponse {
+export interface AgentSettingsResponse {
   cli: AgentCliSettings;
   proxy: AgentProxySettings;
   remote: AgentRemoteSettings;

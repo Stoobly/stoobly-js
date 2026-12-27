@@ -13,30 +13,30 @@ describe('UrlBuilder', () => {
     it('joins paths with a single slash', () => {
       const builder = new UrlBuilder();
       builder.withPath('http://localhost:4200');
-      builder.withPath('configs');
+      builder.withPath('settings');
       builder.withPath('summary');
-      expect(builder.url).toBe('http://localhost:4200/configs/summary');
+      expect(builder.url).toBe('http://localhost:4200/settings/summary');
     });
 
     it('does not double slashes when the base ends with a slash', () => {
       const builder = new UrlBuilder();
       builder.withPath('http://localhost:4200/');
-      builder.withPath('configs');
-      expect(builder.url).toBe('http://localhost:4200/configs');
+      builder.withPath('settings');
+      expect(builder.url).toBe('http://localhost:4200/settings');
     });
 
     it('does not double slashes when the path starts with a slash', () => {
       const builder = new UrlBuilder();
       builder.withPath('http://localhost:4200');
-      builder.withPath('/configs');
-      expect(builder.url).toBe('http://localhost:4200/configs');
+      builder.withPath('/settings');
+      expect(builder.url).toBe('http://localhost:4200/settings');
     });
 
     it('does not double slashes when both sides have a slash', () => {
       const builder = new UrlBuilder();
       builder.withPath('http://localhost:4200/');
-      builder.withPath('/configs');
-      expect(builder.url).toBe('http://localhost:4200/configs');
+      builder.withPath('/settings');
+      expect(builder.url).toBe('http://localhost:4200/settings');
     });
   });
 
@@ -53,9 +53,9 @@ describe('UrlBuilder', () => {
   describe('search()', () => {
     it('starts the query string with ? then uses &', () => {
       const builder = new UrlBuilder();
-      builder.withPath('http://localhost:4200/configs');
+      builder.withPath('http://localhost:4200/settings');
       builder.search('a', '1').search('b', '2');
-      expect(builder.url).toBe('http://localhost:4200/configs?a=1&b=2');
+      expect(builder.url).toBe('http://localhost:4200/settings?a=1&b=2');
     });
 
     it('skips undefined and null values', () => {

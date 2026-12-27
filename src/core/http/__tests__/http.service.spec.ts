@@ -1,7 +1,7 @@
 import axios from 'axios';
 import {afterEach, describe, expect, it, jest} from '@jest/globals';
 
-import {ConfigResource, HttpService} from '@core/http';
+import {SettingsResource, HttpService} from '@core/http';
 
 jest.mock('axios');
 
@@ -28,8 +28,8 @@ describe('HttpService', () => {
     });
 
     it('appends query params', () => {
-      expect(service.buildUrl(apiUrl, ['configs'], {a: '1', b: 'two'})).toBe(
-        `${apiUrl}/configs?a=1&b=two`
+      expect(service.buildUrl(apiUrl, ['settings'], {a: '1', b: 'two'})).toBe(
+        `${apiUrl}/settings?a=1&b=two`
       );
     });
 
@@ -48,44 +48,44 @@ describe('HttpService', () => {
     });
 
     it('show() sends GET', async () => {
-      await service.show(['configs', 'summary']);
+      await service.show(['settings', 'summary']);
       expect(mockedAxios.get).toHaveBeenCalledWith(
-        `${apiUrl}/configs/summary`,
+        `${apiUrl}/settings/summary`,
         undefined
       );
     });
 
     it('create() sends POST with the body', async () => {
-      await service.create(['configs'], {a: 1}, options);
+      await service.create(['settings'], {a: 1}, options);
       expect(mockedAxios.post).toHaveBeenCalledWith(
-        `${apiUrl}/configs`,
+        `${apiUrl}/settings`,
         {a: 1},
         options
       );
     });
 
     it('create() defaults the body to an empty object', async () => {
-      await service.create(['configs']);
+      await service.create(['settings']);
       expect(mockedAxios.post).toHaveBeenCalledWith(
-        `${apiUrl}/configs`,
+        `${apiUrl}/settings`,
         {},
         undefined
       );
     });
 
     it('update() sends PUT with the body', async () => {
-      await service.update(['configs'], {a: 1}, options);
+      await service.update(['settings'], {a: 1}, options);
       expect(mockedAxios.put).toHaveBeenCalledWith(
-        `${apiUrl}/configs`,
+        `${apiUrl}/settings`,
         {a: 1},
         options
       );
     });
 
     it('update() defaults the body to an empty object', async () => {
-      await service.update(['configs']);
+      await service.update(['settings']);
       expect(mockedAxios.put).toHaveBeenCalledWith(
-        `${apiUrl}/configs`,
+        `${apiUrl}/settings`,
         {},
         undefined
       );
@@ -113,51 +113,51 @@ describe('HttpService', () => {
   });
 });
 
-describe('ConfigResource', () => {
+describe('SettingsResource', () => {
   const apiUrl = 'http://localhost:4200';
-  const resource = new ConfigResource(new HttpService(apiUrl));
+  const resource = new SettingsResource(new HttpService(apiUrl));
 
   afterEach(() => {
     jest.clearAllMocks();
   });
 
-  it('show() GETs /configs', async () => {
+  it('show() GETs /settings', async () => {
     await resource.show({a: '1'});
     expect(mockedAxios.get).toHaveBeenCalledWith(
-      `${apiUrl}/configs?a=1`,
+      `${apiUrl}/settings?a=1`,
       undefined
     );
   });
 
-  it('summary() GETs /configs/summary', async () => {
+  it('summary() GETs /settings/summary', async () => {
     await resource.summary();
     expect(mockedAxios.get).toHaveBeenCalledWith(
-      `${apiUrl}/configs/summary`,
+      `${apiUrl}/settings/summary`,
       undefined
     );
   });
 
-  it('policies() GETs /configs/policies', async () => {
+  it('policies() GETs /settings/policies', async () => {
     await resource.policies();
     expect(mockedAxios.get).toHaveBeenCalledWith(
-      `${apiUrl}/configs/policies`,
+      `${apiUrl}/settings/policies`,
       undefined
     );
   });
 
-  it('create() POSTs to /configs', async () => {
+  it('create() POSTs to /settings', async () => {
     await resource.create({a: 1});
     expect(mockedAxios.post).toHaveBeenCalledWith(
-      `${apiUrl}/configs`,
+      `${apiUrl}/settings`,
       {a: 1},
       undefined
     );
   });
 
-  it('update() PUTs to /configs', async () => {
+  it('update() PUTs to /settings', async () => {
     await resource.update({a: 1});
     expect(mockedAxios.put).toHaveBeenCalledWith(
-      `${apiUrl}/configs`,
+      `${apiUrl}/settings`,
       {a: 1},
       undefined
     );

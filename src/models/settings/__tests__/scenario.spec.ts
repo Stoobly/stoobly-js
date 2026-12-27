@@ -1,7 +1,7 @@
 import {describe, expect, it, jest} from '@jest/globals';
 
-import {ConfigResource} from '@core/http';
-import {Scenario} from '@models/config';
+import {SettingsResource} from '@core/http';
+import {Scenario} from '@models/settings';
 
 const encodeKey = (id: number) => btoa(JSON.stringify({i: id}));
 
@@ -26,10 +26,10 @@ describe('Scenario', () => {
     return {
       show: jest.fn(() => Promise.resolve(response)),
       update: jest.fn((body: any) => Promise.resolve({data: body})),
-    } as unknown as ConfigResource & {show: jest.Mock; update: jest.Mock};
+    } as unknown as SettingsResource & {show: jest.Mock; update: jest.Mock};
   }
 
-  it('fetches the config and updates it with the scenario key', async () => {
+  it('fetches the settings and updates it with the scenario key', async () => {
     const resource = buildResource(encodeKey(3));
     const scenarioKey = encodeKey(11);
 

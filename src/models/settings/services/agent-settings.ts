@@ -1,6 +1,6 @@
 import {
   AgentCliSettings,
-  AgentConfigResponse,
+  AgentSettingsResponse,
   AgentProxySettings,
   AgentRemoteSettings,
   AgentUISettings,
@@ -8,19 +8,19 @@ import {
   ProxyFilterRule,
   ProxyMatchRule,
   ProxyRewriteRules,
-} from '../types/config-response';
+} from '../types/settings-response';
 
-export class AgentConfig {
+export class AgentSettings {
   cli: AgentCliSettings;
   proxy: AgentProxySettings;
   remote: AgentRemoteSettings;
   ui: AgentUISettings;
 
-  constructor(config: AgentConfigResponse) {
-    this.cli = config.cli;
-    this.proxy = config.proxy;
-    this.remote = config.remote;
-    this.ui = config.ui;
+  constructor(response: AgentSettingsResponse) {
+    this.cli = response.cli;
+    this.proxy = response.proxy;
+    this.remote = response.remote;
+    this.ui = response.ui;
   }
 
   setApiKey(apiKey: string) {
@@ -79,7 +79,7 @@ export class AgentConfig {
     if (projectId === undefined) {
       return;
     }
-    // Opposed to deleting the key, setting to empty because config is merged
+    // Opposed to deleting the key, setting to empty because settings are merged
     this.setProxyDataRules(projectId, {scenario_key: ''});
   }
 

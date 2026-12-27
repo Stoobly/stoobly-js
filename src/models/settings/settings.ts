@@ -1,11 +1,11 @@
-import {ConfigResource} from '@core/http';
+import {SettingsResource} from '@core/http';
 
 import Scenario from './scenario';
 
-export default class Config {
-  resource: ConfigResource;
+export default class Settings {
+  resource: SettingsResource;
 
-  constructor(resource: ConfigResource) {
+  constructor(resource: SettingsResource) {
     this.resource = resource;
   }
 

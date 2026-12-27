@@ -78,9 +78,9 @@ describe('HttpService with real requests', () => {
   });
 
   it('create() sends POST with a JSON body', async () => {
-    await service.create(['configs'], {name: 'a', nested: {count: 1}});
+    await service.create(['settings'], {name: 'a', nested: {count: 1}});
 
-    expect(received).toMatchObject([{method: 'POST', url: '/configs'}]);
+    expect(received).toMatchObject([{method: 'POST', url: '/settings'}]);
     expect(received[0].headers['content-type']).toContain('application/json');
     expect(JSON.parse(received[0].body)).toEqual({
       name: 'a',
@@ -89,9 +89,9 @@ describe('HttpService with real requests', () => {
   });
 
   it('update() sends PUT with a JSON body', async () => {
-    await service.update(['configs', 1], {name: 'b'});
+    await service.update(['settings', 1], {name: 'b'});
 
-    expect(received).toMatchObject([{method: 'PUT', url: '/configs/1'}]);
+    expect(received).toMatchObject([{method: 'PUT', url: '/settings/1'}]);
     expect(received[0].headers['content-type']).toContain('application/json');
     expect(JSON.parse(received[0].body)).toEqual({name: 'b'});
   });
@@ -107,8 +107,8 @@ describe('HttpService with real requests', () => {
   it('sends custom headers', async () => {
     const options = {headers: {'X-Custom-Header': 'value'}};
 
-    await service.show(['configs'], undefined, options);
-    await service.create(['configs'], {}, options);
+    await service.show(['settings'], undefined, options);
+    await service.create(['settings'], {}, options);
 
     expect(received.map(({headers}) => headers['x-custom-header'])).toEqual([
       'value',

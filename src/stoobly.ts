@@ -2,10 +2,10 @@ import { InterceptorFramework } from '@constants/options';
 
 import {DEFAULT_UI_URL} from './constants/config';
 import {Cypress} from './core/cypress';
-import {ConfigResource, HttpService} from './core/http';
+import {SettingsResource, HttpService} from './core/http';
 import {Interceptor} from './core/interceptor';
 import {Playwright} from './core/playwright';
-import {Config} from './models/config';
+import {Settings} from './models/settings';
 import { InterceptorSettings } from './types';
 import { TestFramework } from './utils/test-detection';
 
@@ -16,9 +16,9 @@ export default class Stoobly {
     this.httpService = new HttpService(apiUrl);
   }
 
-  get config() {
-    const resource = new ConfigResource(this.httpService);
-    return new Config(resource);
+  get settings() {
+    const resource = new SettingsResource(this.httpService);
+    return new Settings(resource);
   }
 
   set apiUrl(url: string) {

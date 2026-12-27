@@ -1,5 +1,5 @@
 import { InterceptMode, MockPolicy, RecordOrder, RecordPolicy, RecordStrategy, TestPolicy, TestStrategy } from "@constants/intercept";
-import { MatchRule, RewriteRule } from "@models/config/types";
+import { MatchRule, RewriteRule } from "@models/settings/types";
 
 export interface MockSettings {
   policy?: MockPolicy;
